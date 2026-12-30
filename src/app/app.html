@@ -1,0 +1,620 @@
+ <div class="min-h-screen bg-slate-950 text-slate-100 font-sans selection:bg-emerald-500/30">
+      <!-- Üst Başlık Çubuğu -->
+      <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md">
+        <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div class="flex items-center gap-3">
+            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 shadow-lg shadow-emerald-900/40">
+              <svg class="h-5 w-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="text-base font-bold tracking-tight text-white sm:text-lg">
+                Akıllı Mamalık Kontrol Paneli
+              </h1>
+              <p class="text-xs text-slate-400">
+                ESP32-C3 • DS3231 RTC • BTS7960B • EMQX Cloud MQTT
+              </p>
+            </div>
+          </div>
+
+          <!-- Durum Rozeti ve Simülasyon Anahtarı -->
+          <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+            <button
+              type="button"
+              (click)="toggleSimulation()"
+              class="flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-all"
+              [class]="simulationMode()
+                ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
+                : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-600'"
+            >
+              <span
+                class="h-2 w-2 rounded-full"
+                [class]="simulationMode() ? 'bg-amber-400 animate-pulse' : 'bg-slate-500'"
+              ></span>
+              Simülasyon: {{ simulationMode() ? 'Açık' : 'Kapalı' }}
+            </button>
+
+            <div
+              class="flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold"
+              [class]="statusBadgeClass()"
+            >
+              <span class="h-2 w-2 rounded-full" [class]="statusDotClass()"></span>
+              {{ statusLabel() }}
+            </div>
+
+            <button
+              type="button"
+              (click)="showConfig.set(!showConfig())"
+              class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-800"
+            >
+              {{ showConfig() ? 'Ayarları Gizle' : 'Broker Ayarları' }}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main class="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6">
+        <!-- Broker Bağlantı Ayarları Paneli -->
+        @if (showConfig()) {
+          <section class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 shadow-xl sm:p-5">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-semibold text-white">EMQX Cloud WebSocket (WSS) Bağlantısı</h2>
+                <p class="text-xs text-slate-400">
+                  Tarayıcılar MQTT için WSS (Port 8084, /mqtt) protokolünü kullanır.
+                </p>
+              </div>
+              <div class="flex items-center gap-2">
+                @if (connectionState() !== 'connected') {
+                  <button
+                    type="button"
+                    (click)="connect()"
+                    [disabled]="connectionState() === 'connecting'"
+                    class="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-emerald-900/30 transition hover:bg-emerald-500 disabled:opacity-50"
+                  >
+                    {{ connectionState() === 'connecting' ? 'Bağlanıyor...' : 'Bağlan' }}
+                  </button>
+                } @else {
+                  <button
+                    type="button"
+                    (click)="disconnect()"
+                    class="rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-rose-900/30 transition hover:bg-rose-500"
+                  >
+                    Bağlantıyı Kes
+                  </button>
+                }
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <label class="block">
+                <span class="mb-1 block text-xs text-slate-400">Broker Host</span>
+                <input
+                  type="text"
+                  [value]="host()"
+                  (input)="host.set(readValue($event))"
+                  class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none"
+                />
+              </label>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="block">
+                  <span class="mb-1 block text-xs text-slate-400">WSS Port</span>
+                  <input
+                    type="number"
+                    [value]="port()"
+                    (input)="port.set(readNumber($event, 8084))"
+                    class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none"
+                  />
+                </label>
+                <label class="block">
+                  <span class="mb-1 block text-xs text-slate-400">Yol (Path)</span>
+                  <input
+                    type="text"
+                    [value]="path()"
+                    (input)="path.set(readValue($event))"
+                    class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none"
+                  />
+                </label>
+              </div>
+              <label class="block">
+                <span class="mb-1 block text-xs text-slate-400">Kullanıcı Adı</span>
+                <input
+                  type="text"
+                  [value]="username()"
+                  (input)="username.set(readValue($event))"
+                  class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none"
+                />
+              </label>
+              <label class="block">
+                <span class="mb-1 block text-xs text-slate-400">Şifre</span>
+                <input
+                  type="password"
+                  [value]="password()"
+                  (input)="password.set(readValue($event))"
+                  class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none"
+                />
+              </label>
+              <label class="block sm:col-span-2">
+                <span class="mb-1 block text-xs text-slate-400">Log Topiği (Abone / Subscribe)</span>
+                <input
+                  type="text"
+                  [value]="topicLog()"
+                  (input)="topicLog.set(readValue($event))"
+                  class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-emerald-300 focus:border-emerald-500 focus:outline-none"
+                />
+              </label>
+              <label class="block sm:col-span-2">
+                <span class="mb-1 block text-xs text-slate-400">Komut Topiği (Yayın / Publish)</span>
+                <input
+                  type="text"
+                  [value]="topicCmd()"
+                  (input)="topicCmd.set(readValue($event))"
+                  class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-sky-300 focus:border-emerald-500 focus:outline-none"
+                />
+              </label>
+            </div>
+          </section>
+        }
+
+        <!-- Canlı Telemetri Kartları -->
+        <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <!-- Pil Kartı -->
+          <div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-400">Pil Durumu</span>
+              <span class="rounded-md px-2 py-0.5 text-xs font-semibold" [class]="batteryBadgeClass()">
+                %{{ telemetry().pil_yuzde }}
+              </span>
+            </div>
+            <div class="mt-2 flex items-baseline gap-1.5">
+              <span class="text-2xl font-bold tracking-tight text-white">
+                {{ telemetry().pil_v.toFixed(2) }}
+              </span>
+              <span class="text-xs font-medium text-slate-400">V</span>
+            </div>
+            <div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-800">
+              <div
+                class="h-full rounded-full transition-all duration-500"
+                [class]="batteryBarClass()"
+                [style.width.%]="clampPercent(telemetry().pil_yuzde)"
+              ></div>
+            </div>
+          </div>
+
+          <!-- RTC Zamanı Kartı -->
+          <div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-400">DS3231 RTC Zamanı</span>
+              <span class="text-[11px] font-mono text-slate-500">Son: {{ telemetry().olay }}</span>
+            </div>
+            <div class="mt-2 font-mono text-lg font-bold tracking-tight text-emerald-300">
+              {{ telemetry().zaman.split(' ')[1] || '--:--:--' }}
+            </div>
+            <div class="mt-1 font-mono text-xs text-slate-400">
+              {{ telemetry().zaman.split(' ')[0] || '----/--/--' }}
+            </div>
+          </div>
+
+          <!-- Sıcaklık & Wi-Fi Kartı -->
+          <div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-400">Ortam & Sinyal</span>
+              <span class="text-xs font-medium text-sky-400">{{ signalQuality() }}</span>
+            </div>
+            <div class="mt-2 flex items-end justify-between">
+              <div>
+                <span class="text-2xl font-bold text-white">{{ telemetry().sicaklik_c.toFixed(1) }}</span>
+                <span class="ml-1 text-xs text-slate-400">°C</span>
+              </div>
+              <div class="text-right">
+                <span class="font-mono text-sm font-semibold text-slate-200">{{ telemetry().rssi }}</span>
+                <span class="ml-1 text-xs text-slate-400">dBm</span>
+              </div>
+            </div>
+            <div class="mt-2 text-xs text-slate-500">
+              İç sensör (DS3231) & Wi-Fi RSSI
+            </div>
+          </div>
+
+          <!-- Aktif Öğün & Motor Özeti -->
+          <div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-400">Kayıtlı Program</span>
+              <span class="text-xs font-mono text-indigo-300">Hız: {{ telemetry().hiz }}/255</span>
+            </div>
+            <div class="mt-2 flex items-center gap-2">
+              <span class="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 font-mono text-sm font-bold text-white">
+                O1 {{ telemetry().o1 }}
+              </span>
+              <span class="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 font-mono text-sm font-bold text-white">
+                O2 {{ telemetry().o2 }}
+              </span>
+            </div>
+            <div class="mt-2 flex justify-between text-xs text-slate-400">
+              <span>İleri: <strong class="text-slate-200">{{ (telemetry().besleme_ms / 1000).toFixed(1) }} sn</strong></span>
+              <span>Geri: <strong class="text-slate-200">{{ telemetry().geri_ms }} ms</strong></span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Ana Kontrol ve Log Alanı -->
+        <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <!-- Sol: Komut Kontrolleri (7 sütun) -->
+          <div class="space-y-5 lg:col-span-7">
+            <!-- Hızlı İşlemler -->
+            <section class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5">
+              <div class="mb-3 flex items-center justify-between">
+                <h2 class="text-sm font-semibold text-white">Hızlı İşlemler</h2>
+                <span class="font-mono text-[11px] text-slate-500">{{ topicCmd() }}</span>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                <button
+                  type="button"
+                  (click)="sendCommand('t')"
+                  class="col-span-2 flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-950/50 transition hover:bg-emerald-500 active:scale-[0.98] sm:col-span-1"
+                >
+                  <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  Besle (t)
+                </button>
+
+                <button
+                  type="button"
+                  (click)="sendCommand('g')"
+                  class="flex items-center justify-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-3 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/25 active:scale-[0.98]"
+                >
+                  2 sn Geri (g)
+                </button>
+
+                <button
+                  type="button"
+                  (click)="sendCommand('s')"
+                  class="flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-3 py-3 text-xs font-bold uppercase tracking-wide text-white shadow-lg shadow-rose-950/50 transition hover:bg-rose-500 active:scale-[0.98]"
+                >
+                  ACİL DURDUR (s)
+                </button>
+
+                <button
+                  type="button"
+                  (click)="sendCommand('x')"
+                  class="rounded-xl border border-slate-700 bg-slate-800/80 px-3 py-2.5 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-700"
+                >
+                  Öğün Kilidi Sıfırla (x)
+                </button>
+
+                <button
+                  type="button"
+                  (click)="sendCommand('z')"
+                  class="rounded-xl border border-slate-700 bg-slate-800/80 px-3 py-2.5 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-700"
+                >
+                  Saat/Durum İste (z)
+                </button>
+
+                <button
+                  type="button"
+                  (click)="sendCommand('d')"
+                  class="rounded-xl border border-slate-700 bg-slate-800/80 px-3 py-2.5 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-700"
+                >
+                  Ayarları Getir (d)
+                </button>
+
+                <button
+                  type="button"
+                  (click)="sendCommand('m')"
+                  class="col-span-2 rounded-xl border border-sky-500/40 bg-sky-500/15 px-3 py-2.5 text-xs font-semibold text-sky-300 transition hover:bg-sky-500/25 sm:col-span-3"
+                >
+                  Anlık MQTT Logu İste (m)
+                </button>
+              </div>
+            </section>
+
+            <!-- Öğün Saatleri Ayarı -->
+            <section class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5">
+              <h2 class="mb-3 text-sm font-semibold text-white">Öğün Saatleri Ayarı</h2>
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                  <label class="mb-1.5 block text-xs font-medium text-slate-400">1. Öğün (o1 HH:MM)</label>
+                  <div class="flex gap-2">
+                    <input
+                      type="time"
+                      [value]="o1Input()"
+                      (input)="o1Input.set(readValue($event))"
+                      class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-sm text-white focus:border-emerald-500 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      (click)="sendMealTime(1)"
+                      class="shrink-0 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-500"
+                    >
+                      Kaydet
+                    </button>
+                  </div>
+                </div>
+
+                <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                  <label class="mb-1.5 block text-xs font-medium text-slate-400">2. Öğün (o2 HH:MM)</label>
+                  <div class="flex gap-2">
+                    <input
+                      type="time"
+                      [value]="o2Input()"
+                      (input)="o2Input.set(readValue($event))"
+                      class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-sm text-white focus:border-emerald-500 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      (click)="sendMealTime(2)"
+                      class="shrink-0 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-500"
+                    >
+                      Kaydet
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Motor & Besleme Ayarları -->
+            <section class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5">
+              <h2 class="mb-4 text-sm font-semibold text-white">Motor & Besleme Ayarları</h2>
+              <div class="space-y-4">
+                <!-- Besleme Süresi (ms) -->
+                <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                  <div class="mb-2 flex items-center justify-between">
+                    <span class="text-xs font-medium text-slate-300">Besleme Süresi (ms)</span>
+                    <span class="font-mono text-xs font-semibold text-emerald-300">
+                      {{ msInput() }} ms ({{ (msInput() / 1000).toFixed(1) }} sn)
+                    </span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                    <input
+                      type="range"
+                      min="1000"
+                      max="180000"
+                      step="1000"
+                      [value]="msInput()"
+                      (input)="msInput.set(readNumber($event, 60000))"
+                      class="w-full accent-emerald-500"
+                    />
+                    <input
+                      type="number"
+                      min="1000"
+                      max="180000"
+                      [value]="msInput()"
+                      (input)="msInput.set(readNumber($event, 60000))"
+                      class="w-24 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 font-mono text-xs text-white focus:border-emerald-500 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      (click)="sendCommand('ms ' + clamp(msInput(), 1000, 180000))"
+                      class="shrink-0 rounded-lg bg-slate-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-600"
+                    >
+                      Gönder
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Motor Hızı (h 80-255) -->
+                <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                  <div class="mb-2 flex items-center justify-between">
+                    <span class="text-xs font-medium text-slate-300">PWM Motor Hızı (h 80–255)</span>
+                    <span class="font-mono text-xs font-semibold text-sky-300">
+                      {{ speedInput() }} / 255
+                    </span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                    <input
+                      type="range"
+                      min="80"
+                      max="255"
+                      step="1"
+                      [value]="speedInput()"
+                      (input)="speedInput.set(readNumber($event, 220))"
+                      class="w-full accent-sky-500"
+                    />
+                    <input
+                      type="number"
+                      min="80"
+                      max="255"
+                      [value]="speedInput()"
+                      (input)="speedInput.set(readNumber($event, 220))"
+                      class="w-20 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 font-mono text-xs text-white focus:border-sky-500 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      (click)="sendCommand('h ' + clamp(speedInput(), 80, 255))"
+                      class="shrink-0 rounded-lg bg-slate-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-sky-600"
+                    >
+                      Gönder
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Geri Darbe ve Kalibrasyon -->
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                    <label class="mb-1.5 block text-xs font-medium text-slate-300">
+                      Geri Darbe Süresi (gms, 0–10000 ms)
+                    </label>
+                    <div class="flex gap-2">
+                      <input
+                        type="number"
+                        min="0"
+                        max="10000"
+                        [value]="gmsInput()"
+                        (input)="gmsInput.set(readNumber($event, 1200))"
+                        class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-xs text-white focus:border-emerald-500 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        (click)="sendCommand('gms ' + clamp(gmsInput(), 0, 10000))"
+                        class="shrink-0 rounded-lg bg-slate-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-600"
+                      >
+                        Gönder
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                    <label class="mb-1.5 block text-xs font-medium text-slate-300">
+                      Kalibrasyon İleri Dönüş (k, 1–60 sn)
+                    </label>
+                    <div class="flex gap-2">
+                      <input
+                        type="number"
+                        min="1"
+                        max="60"
+                        [value]="calSecInput()"
+                        (input)="calSecInput.set(readNumber($event, 10))"
+                        class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-xs text-white focus:border-amber-500 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        (click)="sendCommand('k ' + clamp(calSecInput(), 1, 60))"
+                        class="shrink-0 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-500"
+                      >
+                        Başlat
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Sistem & RTC Ayarları -->
+            <section class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5">
+              <h2 class="mb-3 text-sm font-semibold text-white">Sistem & RTC Ayarları</h2>
+              <div class="space-y-3">
+                <!-- RTC Saat / Tarih Ayarla -->
+                <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                  <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <label class="text-xs font-medium text-slate-300">
+                      DS3231 Saat & Tarih Ayarla (a YYYY-MM-DD HH:MM:SS)
+                    </label>
+                    <button
+                      type="button"
+                      (click)="syncBrowserTime()"
+                      class="rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/25"
+                    >
+                      Cihaz Saatini Kullan / Şimdiyi Gönder
+                    </button>
+                  </div>
+                  <div class="flex flex-col gap-2 sm:flex-row">
+                    <input
+                      type="datetime-local"
+                      step="1"
+                      [value]="rtcDateTimeInput()"
+                      (input)="rtcDateTimeInput.set(readValue($event))"
+                      class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs text-white focus:border-emerald-500 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      (click)="sendManualRtc()"
+                      class="shrink-0 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-500"
+                    >
+                      RTC Ayarla
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Pil Kalibrasyon Çarpanı & Özel Komut -->
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                    <label class="mb-1.5 block text-xs font-medium text-slate-300">
+                      Pil Kalibrasyon (vkal, 0.70–1.30)
+                    </label>
+                    <div class="flex gap-2">
+                      <input
+                        type="number"
+                        min="0.70"
+                        max="1.30"
+                        step="0.01"
+                        [value]="vkalInput()"
+                        (input)="vkalInput.set(readNumber($event, 1.0))"
+                        class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-xs text-white focus:border-emerald-500 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        (click)="sendVkal()"
+                        class="shrink-0 rounded-lg bg-slate-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-600"
+                      >
+                        Gönder
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                    <label class="mb-1.5 block text-xs font-medium text-slate-300">
+                      Özel Komut Satırı
+                    </label>
+                    <form class="flex gap-2" (submit)="sendRawCommand($event)">
+                      <input
+                        type="text"
+                        placeholder="Örn: o1 09:15"
+                        [value]="rawCmdInput()"
+                        (input)="rawCmdInput.set(readValue($event))"
+                        class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-xs text-white focus:border-sky-500 focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        class="shrink-0 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-sky-500"
+                      >
+                        Yolla
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- Sağ: Canlı Log Ekranı (5 sütun) -->
+          <section class="flex flex-col rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5 lg:col-span-5">
+            <div class="mb-3 flex items-center justify-between">
+              <div>
+                <h2 class="text-sm font-semibold text-white">Canlı Log Konsolu</h2>
+                <p class="text-[11px] text-slate-400">
+                  Gelen ({{ topicLog() }}) & giden ({{ topicCmd() }}) mesajlar
+                </p>
+              </div>
+              <button
+                type="button"
+                (click)="clearLogs()"
+                class="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-slate-500 hover:text-white"
+              >
+                Logları Temizle
+              </button>
+            </div>
+
+            <div class="h-[460px] flex-1 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950 p-3 font-mono text-[11px] leading-relaxed lg:h-auto">
+              @if (logs().length === 0) {
+                <div class="flex h-full items-center justify-center text-slate-600">
+                  Henüz log kaydı yok. Bağlanın veya Simülasyon Modunu açın.
+                </div>
+              } @else {
+                <div class="space-y-2">
+                  @for (entry of logs(); track entry.id) {
+                    <div class="rounded-lg border border-slate-800/70 bg-slate-900/50 p-2">
+                      <div class="mb-1 flex items-center justify-between gap-2">
+                        <span
+                          class="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase"
+                          [class]="logBadgeClass(entry.direction)"
+                        >
+                          {{ logDirectionLabel(entry.direction) }}
+                        </span>
+                        <span class="truncate text-[10px] text-slate-500">{{ entry.topic }}</span>
+                        <span class="ml-auto shrink-0 text-[10px] text-slate-500">{{ entry.timestamp }}</span>
+                      </div>
+                      <pre class="whitespace-pre-wrap break-all text-slate-200">{{ entry.message }}</pre>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  
