@@ -30,7 +30,7 @@ RUN rm /etc/nginx/conf.d/default.conf
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 # Angular build çıktısı
-COPY --from=build /app/dist/autoFeedDogUI/browser /usr/share/nginx/html
+COPY --from=build /app/dist/autoDogFeedUIWiew/browser /usr/share/nginx/html
 
 EXPOSE 80
 
